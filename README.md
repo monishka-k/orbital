@@ -84,6 +84,10 @@ orbital/
 ├── .gitignore
 ├── LICENSE
 ├── README.md
+├── devlog/
+│   ├── README.md
+│   ├── template.md
+│   └── day-01.md
 └── docs/
     ├── project-overview.md
     ├── orbital-mechanics-basics.md
@@ -113,6 +117,7 @@ Start here to explore the project documentation:
 | [docs/project-overview.md](docs/project-overview.md) | Project vision, target audience, scope, planned architecture, and open design decisions. |
 | [docs/orbital-mechanics-basics.md](docs/orbital-mechanics-basics.md) | Beginner-friendly introduction to Earth-centred coordinates, altitude, inclination, period, and velocity with worked examples. |
 | [docs/data-sources.md](docs/data-sources.md) | Overview of CelesTrak and NASA public data sources, expected data formats, and responsible usage guidelines. |
+| [devlog/](devlog/README.md) | Day-by-day development and learning journal (`day-01.md`, etc.) with a reusable entry template. |
 
 ---
 

@@ -1,0 +1,19 @@
+# ORBITAL Devlog
+
+A chronological learning and development journal tracking progress, concepts learned, decisions made, and open questions as **ORBITAL** evolves.
+
+---
+
+## How to Use This Folder
+
+- Create one file per working day using zero-padded numbering: `day-01.md`, `day-02.md`, `day-03.md`, etc.
+- Copy [template.md](template.md) when starting a new entry so entries stay consistent and quick to write.
+- Keep notes honest and lightweight: record what you *actually* did, what you learned, what blocked you, and what comes next.
+
+---
+
+## Entries
+
+| Day | Date | Summary |
+| :--- | :--- | :--- |
+| [day-01.md](day-01.md) | 2026-12-24 | Phase 0 docs & foundation + first Python prototype (`scripts/inspect_tle.py`) fetching and parsing live ISS TLE data from CelesTrak. |
