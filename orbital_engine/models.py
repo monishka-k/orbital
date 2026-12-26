@@ -1,0 +1,19 @@
+from dataclasses import dataclass
+
+
+@dataclass
+class SatelliteRecord:
+    name: str
+    catalogue_id: str
+    line1: str
+    line2: str
+
+
+@dataclass
+class SatellitePosition:
+    name: str
+    catalogue_id: str
+    latitude: float
+    longitude: float
+    altitude_km: float
+    period_minutes: float
