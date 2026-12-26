@@ -9,3 +9,4 @@ from orbital_engine.tle import (
 )
 
 from orbital_engine.propagation import calculate_position
+from orbital_engine.catalogue import SatelliteCatalogue
