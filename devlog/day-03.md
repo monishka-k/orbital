@@ -37,6 +37,15 @@
   - [__init__.py](../orbital_engine/__init__.py) — exports the public package API.
   - [__main__.py](../orbital_engine/__main__.py) — CLI entry point that fetches `"STATIONS"`, handles per-satellite `ValueError` exceptions, and prints positions.
 - Ran `python -m orbital_engine` inside `orbital/`: module imported and printed the banner cleanly, then hit `urllib.error.URLError: <urlopen error timed out>` after 20 seconds connecting to CelesTrak inside `fetch_satellite_group("STATIONS")`.
+- Hardened `parse_tle_data()` in [tle.py](../orbital_engine/tle.py):
+  - Raises `ValueError("Incomplete TLE record")` when `len(lines) % 3 != 0`.
+  - Raises `ValueError("Invalid TLE record")` when line 1/2 prefixes aren't `"1 "` / `"2 "` (instead of silently skipping).
+  - Raises `ValueError("TLE lines are incomplete")` when either TLE line is shorter than 69 characters.
+  - Converts `catalogue_id` to `int` (`int(line1[2:7].strip())`).
+- Added the first automated `pytest` suite under `tests/`:
+  - [test_models.py](../tests/test_models.py) — tests `SatelliteRecord` and `SatellitePosition` creation, value bounds, and parametrized latitude cases (`-90`, `-45`, `0`, `45`, `90`).
+  - [test_tle.py](../tests/test_tle.py) — tests valid TLE parsing (`ISS (ZARYA)`, `25544`), return type (`list`), and rejection of invalid TLE lines (`pytest.raises(ValueError)`).
+- Ran `pytest -v` inside `orbital/`: **10 passed in 1.11s** (Python 3.15.3, pytest 9.2.0).
 
 ## What I Learned
 - `astropy` handles the heavy frame conversion from SGP4's inertial `TEME` output to rotating Earth-fixed `ITRS` and geodetic `(lat, lon, alt)` coordinates directly via `teme.transform_to(ITRS(obstime=obstime)).earth_location.geodetic`.
@@ -47,6 +56,7 @@
 - Docked station modules share virtually identical orbital elements and propagated coordinates in the `STATIONS` feed (e.g., `ISS (ZARYA)`, `POISK`, `ISS (NAUKA)`, and `PROGRESS-MS 34` all near `-3.118°, -4.075°, ~413.52 km`; `CSS (TIANHE)`, `CSS (WENTIAN)`, `CSS (MENGTIAN)`, and `TIANZHOU-10` all near `33.48°, 26.67°–26.68°, ~389.8 km`).
 - Separating data models (`dataclass`), fetching/parsing, propagation, and CLI entry point (`__main__.py`) into a Python package makes the code much easier to test and reuse across future scripts or an API layer.
 - Network calls to CelesTrak can time out even when URLs are valid, underscoring the need for local caching and sample TLE fixtures.
+- Fail-fast validation in `parse_tle_data()` (line count `% 3`, `"1 "`/`"2 "` prefixes, minimum 69-char length) makes bad input surface loudly via `ValueError` and is easy to verify offline with `pytest`.
 
 ## Decisions Made
 - Use `astropy` for `TEME → ITRS → geodetic` coordinate conversions rather than writing custom Earth-rotation/ellipsoid math from scratch.
@@ -54,11 +64,16 @@
 - Keep `ground_track.py` on a simple rectangular Matplotlib grid first before adding map coastlines or interactive web views.
 - Test multi-satellite parsing and classification on CelesTrak's compact `STATIONS` group before querying larger catalogues.
 - Introduce the `orbital_engine` package with dataclasses and a `python -m orbital_engine` entry point as the foundation for future scripts/backend code.
+- Raise `ValueError` on malformed/incomplete TLEs in `parse_tle_data()` and store parsed `catalogue_id` as an `int`.
+- Add offline `pytest` unit tests covering models and TLE parsing before expanding propagation tests.
 
 ## Blockers / Open Questions
 - No dependency file yet (`requirements.txt` or `pyproject.toml`) to record `sgp4`, `astropy`, and `matplotlib`.
 - `output/` is not listed in `.gitignore`, and because scripts use a relative `Path("output")`, running them from the outer workspace folder (`C:\Users\HP\orbital`) writes outputs outside the Git repo (`C:\Users\HP\orbital\output\`).
 - All **five** standalone scripts and `orbital_engine/tle.py` still hit CelesTrak directly with no local caching, retry logic, or saved sample fixtures (`python -m orbital_engine` timed out after 20s during verification; `locate_iss.py` also omits the `len(lines) < 3` check).
+- Type annotation mismatch: `catalogue_id` is now converted to `int` in [tle.py](../orbital_engine/tle.py) and tested as `int` in `tests/`, while [models.py](../orbital_engine/models.py) still annotates `catalogue_id: str` on both dataclasses.
+- `test_valid_latitudes` in [test_models.py](../tests/test_models.py) currently asserts on parametrized literals directly rather than exercising a model validator or propagation output.
+- No tests yet for incomplete TLE line count (`len(lines) % 3 != 0`), short lines (`< 69` chars), or `calculate_position()` propagation.
 - `calculate_position(record)` in [propagation.py](../orbital_engine/propagation.py) reads `datetime.now(timezone.utc)` internally rather than accepting an optional `obstime` argument, which limits reuse for time-series ground tracks and deterministic unit tests.
 - The standalone scripts in `scripts/` have not yet been migrated to import from `orbital_engine`.
 - Orbit classification order bug in [catalogue.py](../scripts/catalogue.py): `elif approximate_altitude < 35786:` runs before `elif abs(approximate_altitude - 35786) < 500:`, so satellites between `35,286 km` and `35,786 km` would be labelled `MEO` instead of `GEO region` (doesn't affect `STATIONS`, which are all LEO, but will matter for larger catalogues).
@@ -67,11 +82,12 @@
 - Root [README.md](../README.md) status and directory tree still do not list `scripts/` or `orbital_engine/`.
 
 ## Next Steps
-- Add a `requirements.txt` listing `sgp4`, `astropy`, and `matplotlib`, and decide whether to add `output/` to `.gitignore` (and anchor output paths relative to the repo/script root).
+- Update `catalogue_id: int` type annotations in [models.py](../orbital_engine/models.py) to match [tle.py](../orbital_engine/tle.py) and the test suite (and add `pytest` coverage for incomplete/short TLE lines and `calculate_position`).
+- Add a `requirements.txt` listing `sgp4`, `astropy`, `matplotlib`, and `pytest`, and decide whether to add `output/` to `.gitignore` (and anchor output paths relative to the repo/script root).
 - Add local TLE caching, timeout/error handling, and a saved offline sample fixture to `orbital_engine/tle.py`.
 - Accept an optional `obstime` parameter in `calculate_position(record, obstime=None)` so `orbital_engine` can power ground tracks and repeatable unit tests.
 - Re-run `python -m orbital_engine` once CelesTrak responds and migrate `scripts/` to import from `orbital_engine`.
 - Fix the `GEO region` condition order in [catalogue.py](../scripts/catalogue.py) before testing non-LEO groups (e.g., `GPS-OPS`, `GEO`, or `ACTIVE`).
 - Give all ground-track segments a consistent color and add a world coastline/map overlay (e.g., `cartopy`, GeoJSON coastlines, or a web map).
 - Add automated unit checks for `parse_tle_data`, orbit classification, antimeridian splitting, and coordinate outputs.
-- Update root [README.md](../README.md) to reflect `scripts/` and `orbital_engine/`.
+- Update root [README.md](../README.md) to reflect `scripts/`, `orbital_engine/`, and `tests/`.

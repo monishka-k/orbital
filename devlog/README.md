@@ -18,4 +18,4 @@ A chronological learning and development journal tracking progress, concepts lea
 | :--- | :--- | :--- |
 | [day-01.md](day-01.md) | 2026-12-24 | Phase 0 docs & foundation + first Python prototype (`scripts/inspect_tle.py`) fetching and parsing live ISS TLE data from CelesTrak. |
 | [day-02.md](day-02.md) | 2026-12-25 | Added `scripts/propagate_iss.py` using `sgp4` to compute live ISS 3D position, velocity, distance from Earth's centre, and orbital speed. |
-| [day-03.md](day-03.md) | 2026-12-26 | Added `scripts/locate_iss.py`, `scripts/ground_track.py`, `scripts/catalogue.py`, and refactored core logic into the `orbital_engine/` package (`python -m orbital_engine`). |
+| [day-03.md](day-03.md) | 2026-12-26 | Added `scripts/locate_iss.py`, `scripts/ground_track.py`, `scripts/catalogue.py`, the `orbital_engine/` package, stricter TLE validation, and initial `pytest` suite (10 passing). |
