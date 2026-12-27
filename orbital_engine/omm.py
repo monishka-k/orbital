@@ -55,7 +55,8 @@ def parse_omm_csv(data):
             ),
             mean_anomaly=float(row["MEAN_ANOMALY"]),
 
-            bstar=float(row["BSTAR"])
+            bstar=float(row["BSTAR"]),
+            raw_fields=dict(row)
         )
 
         satellites.append(satellite)
@@ -74,4 +75,3 @@ def fetch_omm_group(group="STATIONS"):
         data = response.read().decode("utf-8")
 
     return parse_omm_csv(data)
-    

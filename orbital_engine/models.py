@@ -33,3 +33,4 @@ class OMMRecord:
     mean_anomaly: float
 
     bstar: float
+    raw_fields: dict
