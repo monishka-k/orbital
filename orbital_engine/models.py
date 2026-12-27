@@ -17,3 +17,19 @@ class SatellitePosition:
     longitude: float
     altitude_km: float
     period_minutes: float
+
+@dataclass
+class OMMRecord:
+    name: str
+    catalogue_id: int
+    epoch: str
+
+    mean_motion: float
+    eccentricity: float
+    inclination: float
+
+    raan: float
+    argument_of_pericenter: float
+    mean_anomaly: float
+
+    bstar: float
