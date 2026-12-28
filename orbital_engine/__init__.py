@@ -18,3 +18,9 @@ from orbital_engine.omm_propagation import (
     create_satrec_from_omm,
     calculate_omm_position_at_epoch
 )
+
+from orbital_engine.coordinates import teme_to_geodetic
+
+from orbital_engine.omm_propagation import (
+    calculate_omm_geodetic_position
+)

@@ -3,6 +3,10 @@ from orbital_engine.omm_propagation import (
     create_satrec_from_omm,
     calculate_omm_position_at_epoch
 )
+from orbital_engine.omm_propagation import (
+    calculate_omm_geodetic_position
+)
+from orbital_engine.models import SatellitePosition
 
 
 def sample_omm_record():
@@ -66,3 +70,32 @@ def test_calculate_omm_position_at_epoch():
 
     assert all(isinstance(value, float) for value in position)
     assert all(isinstance(value, float) for value in velocity)
+
+def test_calculate_omm_geodetic_position_returns_satellite_position():
+
+    record = sample_omm_record()
+
+    result = calculate_omm_geodetic_position(record)
+
+    assert isinstance(result, SatellitePosition)
+
+
+def test_calculate_omm_geodetic_position_has_valid_coordinates():
+
+    record = sample_omm_record()
+
+    result = calculate_omm_geodetic_position(record)
+
+    assert -90 <= result.latitude <= 90
+    assert -180 <= result.longitude <= 180
+    assert result.altitude_km > 0
+
+
+def test_calculate_omm_geodetic_position_has_correct_identity():
+
+    record = sample_omm_record()
+
+    result = calculate_omm_geodetic_position(record)
+
+    assert result.name == record.name
+    assert result.catalogue_id == record.catalogue_id
