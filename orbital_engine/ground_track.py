@@ -1,6 +1,9 @@
 from datetime import datetime, timedelta, timezone
 
-from orbital_engine.models import GroundTrackPoint
+from orbital_engine.models import (
+    GroundTrackPoint,
+    SatelliteTrajectory
+)
 from orbital_engine.omm_propagation import (
     calculate_omm_position_at_time
 )
@@ -96,3 +99,59 @@ def split_ground_track_at_dateline(points):
             segments[-1].append(current)
 
     return segments
+
+def generate_omm_trajectory(
+    record,
+    start_time,
+    duration_hours=3,
+    interval_minutes=5
+):
+
+    points = generate_omm_ground_track(
+        record,
+        start_time,
+        duration_hours,
+        interval_minutes
+    )
+
+    trajectory = SatelliteTrajectory(
+        name=record.name,
+        catalogue_id=record.catalogue_id,
+        start_time=points[0].timestamp,
+        end_time=points[-1].timestamp,
+        points=points
+    )
+
+    return trajectory
+
+def generate_multiple_omm_trajectories(
+    records,
+    start_time,
+    duration_hours=3,
+    interval_minutes=5
+):
+
+    tracks = generate_multiple_ground_tracks(
+        records,
+        start_time,
+        duration_hours,
+        interval_minutes
+    )
+
+    trajectories = {}
+
+    for record in records:
+
+        catalogue_id = record.catalogue_id
+
+        trajectory = SatelliteTrajectory(
+            name=record.name,
+            catalogue_id=catalogue_id,
+            start_time=tracks[catalogue_id][0].timestamp,
+            end_time=tracks[catalogue_id][-1].timestamp,
+            points=tracks[catalogue_id]
+        )
+
+        trajectories[catalogue_id] = trajectory
+
+    return trajectories

@@ -42,3 +42,12 @@ class GroundTrackPoint:
     latitude: float
     longitude: float
     altitude_km: float
+
+@dataclass
+class SatelliteTrajectory:
+
+    name: str
+    catalogue_id: int
+    start_time: str
+    end_time: str
+    points: list[GroundTrackPoint]

@@ -26,7 +26,10 @@
   - [server.py](../frontend/server.py) — Python stdlib HTTP server importing `orbital_engine` read-only (`/api/health`, `/api/satellites`, `/api/track`), caching, corrected `GEO` regime classification order, and offline fallback to the ISS sample fixture.
   - [index.html](../frontend/index.html), [styles.css](../frontend/styles.css), [world-data.js](../frontend/world-data.js), and [app.js](../frontend/app.js) — dark mission-control UI with offline simplified coastlines, interactive Canvas 2D ground-track map (antimeridian splitting, solar terminator, inclination band, past trail + forecast track, hover tooltips, click-to-scrub, playback), searchable/filterable catalogue sidebar, group switcher, CSV export, and **Orbital Math** drawer.
   - Verified live on `http://127.0.0.1:8000`: static assets HTTP `200`, `/api/satellites?group=STATIONS` returned **17 live satellites** from CelesTrak, and `/api/track` for `ISS (ZARYA)` (`25544`) returned `37` forecast points + `6` trail points.
-- Ran `pytest -v` inside `orbital/`: **41 passed in 2.19s** (Python 3.15.3, pytest 9.2.0).
+- Added `SatelliteTrajectory` dataclass to [models.py](../orbital_engine/models.py) (`name`, `catalogue_id: int`, `start_time`, `end_time`, `points: list[GroundTrackPoint]`).
+- Added `generate_omm_trajectory(...)` and `generate_multiple_omm_trajectories(...)` to [ground_track.py](../orbital_engine/ground_track.py) and exported them (plus `SatelliteTrajectory`) from [__init__.py](../orbital_engine/__init__.py).
+- Added [test_trajectory.py](../tests/test_trajectory.py) with 6 `pytest` unit tests (using `monkeypatch` + `SimpleNamespace`) covering model creation, return type, satellite identity, `start_time`/`end_time` boundaries, multi-satellite dictionary keys/types, and identity preservation.
+- Ran `pytest -v` inside `orbital/`: **47 passed in 2.33s** (Python 3.15.3, pytest 9.2.0).
 
 ## What I Learned
 - Enforcing timezone-aware `datetime` inputs (`tzinfo is None`) and normalising to UTC prevents subtle local-time bugs in orbital calculations.
@@ -40,11 +43,12 @@
 - Model each ground-track sample with a dedicated `GroundTrackPoint` dataclass rather than raw dictionaries or tuples.
 - Keep validation explicit and fail fast with `ValueError` for naive timestamps and non-positive durations/intervals.
 - Keep the first frontend strictly decoupled inside `frontend/` using read-only imports from `orbital_engine` and zero external CDN dependencies.
+- Wrap raw ground-track point lists in `SatelliteTrajectory` so callers get satellite identity and time boundaries together in one structured object.
 
 ## Blockers / Open Questions
 - `GroundTrackPoint` and `calculate_omm_position_at_time` are not yet exported from [__init__.py](../orbital_engine/__init__.py) (the three ground-track functions now are).
 - Unused import `datetime` in [ground_track.py](../orbital_engine/ground_track.py) and unused helper `xyToLonLat` in [app.js](../frontend/app.js).
-- `generate_multiple_ground_tracks` does not guard against duplicate `catalogue_id` entries (later records silently overwrite earlier ones).
+- `generate_multiple_ground_tracks` and `generate_multiple_omm_trajectories` do not guard against duplicate `catalogue_id` entries (later records silently overwrite earlier ones), and `generate_omm_trajectory` indexes `points[0]`/`points[-1]` assuming a non-empty list.
 - [scripts/ground_track.py](../scripts/ground_track.py) does not yet reuse `orbital_engine.ground_track` / `split_ground_track_at_dateline`.
 - Automated browser visual check for `frontend/` could not run because Chrome remote debugging wasn't enabled (`DevToolsActivePort` missing); API endpoints and assets were verified over HTTP.
 - `generate_omm_ground_track` calls `calculate_omm_position_at_time` (which recreates the `Satrec` object) on every loop step — easy to optimize later by initializing `Satrec` once per track.
@@ -56,7 +60,7 @@
 ## Next Steps
 - Export `GroundTrackPoint` and `calculate_omm_position_at_time` from [__init__.py](../orbital_engine/__init__.py) and remove unused `datetime` (`ground_track.py`) and `xyToLonLat` (`frontend/app.js`).
 - Visually review and refine the `frontend/` UI in Chrome (and reuse `split_ground_track_at_dateline` in `scripts/ground_track.py`).
-- Use a fixed epoch-near `start_time` in [test_ground_track.py](../tests/test_ground_track.py) and add negative tests for `generate_omm_ground_track` (naive timestamps, non-positive duration/interval) and duplicate IDs in `generate_multiple_ground_tracks`.
+- Use a fixed epoch-near `start_time` in [test_ground_track.py](../tests/test_ground_track.py) and add negative tests for `generate_omm_ground_track` (naive timestamps, non-positive duration/interval), duplicate IDs in `generate_multiple_ground_tracks` / `generate_multiple_omm_trajectories`, and empty record lists for `generate_multiple_omm_trajectories`.
 - Reuse a single `Satrec` inside `generate_omm_ground_track` (and consider `int(...)` or input checks for fractional durations/intervals).
 - Update `scripts/ground_track.py` (or a new plotting/export module) to consume `orbital_engine.ground_track`.
 - Clean up carry-over items (`models.py` annotations, `coordinates.py` unused import, `propagation.py` reuse, `requirements.txt`, root `README.md`).

@@ -1,6 +1,7 @@
 from orbital_engine.models import (
     SatelliteRecord,
-    SatellitePosition
+    SatellitePosition,
+    SatelliteTrajectory
 )
 
 from orbital_engine.tle import (
@@ -28,5 +29,7 @@ from orbital_engine.omm_propagation import (
 from orbital_engine.ground_track import (
     generate_omm_ground_track,
     generate_multiple_ground_tracks,
-    split_ground_track_at_dateline
+    split_ground_track_at_dateline,
+    generate_omm_trajectory,
+    generate_multiple_omm_trajectories
 )
