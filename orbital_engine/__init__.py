@@ -24,3 +24,9 @@ from orbital_engine.coordinates import teme_to_geodetic
 from orbital_engine.omm_propagation import (
     calculate_omm_geodetic_position
 )
+
+from orbital_engine.ground_track import (
+    generate_omm_ground_track,
+    generate_multiple_ground_tracks,
+    split_ground_track_at_dateline
+)

@@ -1,0 +1,314 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>ORBITAL — Satellite Tracking & Orbital Visualisation</title>
+  <link rel="stylesheet" href="/styles.css" />
+</head>
+<body>
+  <div class="app-shell">
+    <!-- Top Mission Control Bar -->
+    <header class="topbar">
+      <div class="brand">
+        <div class="brand-mark" aria-hidden="true">
+          <svg viewBox="0 0 36 36" fill="none">
+            <circle cx="18" cy="18" r="6" fill="currentColor" opacity="0.9"/>
+            <ellipse cx="18" cy="18" rx="15" ry="6.5" transform="rotate(-28 18 18)" stroke="currentColor" stroke-width="1.8"/>
+            <circle cx="29.5" cy="12" r="2.6" fill="#38bdf8"/>
+          </svg>
+        </div>
+        <div>
+          <div class="brand-title">ORBITAL</div>
+          <div class="brand-subtitle">Satellite Ground Track &amp; Orbital Mechanics Lab</div>
+        </div>
+      </div>
+
+      <div class="topbar-controls">
+        <div class="control-group">
+          <label for="group-select" class="sr-only">Satellite group</label>
+          <select id="group-select" class="select-input" title="CelesTrak satellite group">
+            <option value="STATIONS">Space Stations</option>
+            <option value="WEATHER">Weather</option>
+            <option value="GPS-OPS">GPS Navigation</option>
+            <option value="SCIENCE">Science</option>
+            <option value="VISUAL">Brightest / Visual</option>
+          </select>
+        </div>
+
+        <button id="refresh-btn" class="btn btn-secondary" title="Fetch latest OMM data from CelesTrak">
+          <span class="btn-icon" aria-hidden="true">↻</span>
+          <span>Refresh</span>
+        </button>
+
+        <button id="edu-toggle-btn" class="btn btn-secondary" aria-expanded="false" aria-controls="edu-drawer">
+          <span class="btn-icon" aria-hidden="true">?</span>
+          <span>Orbital Math</span>
+        </button>
+
+        <div class="status-cluster">
+          <span id="source-badge" class="badge badge-muted">LOADING</span>
+          <span id="utc-clock" class="utc-clock">--:--:-- UTC</span>
+        </div>
+      </div>
+    </header>
+
+    <!-- Notice / Offline Warning Banner -->
+    <div id="notice-banner" class="notice-banner hidden" role="status">
+      <span id="notice-text"></span>
+      <button id="notice-dismiss" class="notice-close" aria-label="Dismiss notice">×</button>
+    </div>
+
+    <!-- Main 3-Column Mission Control Grid -->
+    <main class="workspace">
+      <!-- Left Sidebar: Satellite Catalogue -->
+      <aside class="panel catalogue-panel" aria-label="Satellite catalogue">
+        <div class="panel-header">
+          <h2>Catalogue</h2>
+          <span id="sat-count" class="count-pill">0</span>
+        </div>
+
+        <div class="search-box">
+          <span class="search-icon" aria-hidden="true">⌕</span>
+          <input
+            id="search-input"
+            type="search"
+            placeholder="Search name or NORAD ID…"
+            autocomplete="off"
+          />
+        </div>
+
+        <div class="filter-chips" role="tablist" aria-label="Filter by orbit regime">
+          <button class="chip active" data-regime="ALL">All</button>
+          <button class="chip" data-regime="LEO">LEO</button>
+          <button class="chip" data-regime="MEO">MEO</button>
+          <button class="chip" data-regime="GEO">GEO</button>
+          <button class="chip" data-regime="HEO">HEO</button>
+        </div>
+
+        <ul id="satellite-list" class="satellite-list" role="listbox" aria-label="Satellites">
+          <li class="list-placeholder">Loading satellites…</li>
+        </ul>
+      </aside>
+
+      <!-- Center Stage: Ground Track Canvas & Scrubber -->
+      <section class="panel map-panel" aria-label="Ground track map">
+        <div class="map-header">
+          <div class="map-title-block">
+            <h1 id="map-sat-name">Select a satellite</h1>
+            <span id="map-sat-meta" class="map-meta">Powered by orbital_engine (SGP4 + Astropy)</span>
+          </div>
+          <div class="layer-toggles" aria-label="Map layer toggles">
+            <button class="toggle-chip active" data-layer="grid">Grid</button>
+            <button class="toggle-chip active" data-layer="terminator">Day/Night</button>
+            <button class="toggle-chip active" data-layer="band">Incl. Band</button>
+            <button class="toggle-chip active" data-layer="trail">Trail</button>
+          </div>
+        </div>
+
+        <div class="map-stage" id="map-stage">
+          <canvas id="orbital-canvas"></canvas>
+          <div id="map-tooltip" class="map-tooltip hidden"></div>
+          <div id="map-loading" class="map-loading hidden">
+            <div class="spinner"></div>
+            <span>Propagating orbit…</span>
+          </div>
+          <div class="map-legend">
+            <span><i class="dot dot-sat"></i> Current</span>
+            <span><i class="line line-future"></i> Track</span>
+            <span><i class="line line-past"></i> Trail</span>
+            <span><i class="dot dot-start"></i> Start</span>
+            <span><i class="dot dot-end"></i> End</span>
+          </div>
+        </div>
+
+        <!-- Time Scrubber & Playback Controls -->
+        <div class="playback-bar">
+          <div class="playback-actions">
+            <button id="play-btn" class="btn btn-primary" title="Play or pause simulation">
+              <span id="play-icon" aria-hidden="true">▶</span>
+              <span id="play-label">Play</span>
+            </button>
+            <button id="reset-btn" class="btn btn-icon-only" title="Jump to start">↺</button>
+            <select id="speed-select" class="select-input select-compact" title="Playback speed">
+              <option value="1">1×</option>
+              <option value="4" selected>4×</option>
+              <option value="12">12×</option>
+            </select>
+          </div>
+
+          <div class="scrubber-wrap">
+            <input id="time-scrubber" type="range" min="0" max="0" value="0" aria-label="Simulation time step" />
+            <div class="scrubber-labels">
+              <span id="scrub-time">--</span>
+              <span id="scrub-step">Step 0 / 0</span>
+            </div>
+          </div>
+
+          <div class="track-options">
+            <select id="duration-select" class="select-input select-compact" title="Track duration">
+              <option value="1">1h</option>
+              <option value="3" selected>3h</option>
+              <option value="6">6h</option>
+              <option value="12">12h</option>
+            </select>
+            <select id="interval-select" class="select-input select-compact" title="Step interval">
+              <option value="1">1m</option>
+              <option value="2">2m</option>
+              <option value="5" selected>5m</option>
+              <option value="10">10m</option>
+            </select>
+            <button id="export-csv-btn" class="btn btn-secondary btn-compact" title="Download ground track CSV">
+              CSV
+            </button>
+          </div>
+        </div>
+      </section>
+
+      <!-- Right Sidebar: Telemetry & Orbital Elements -->
+      <aside class="panel telemetry-panel" aria-label="Satellite telemetry">
+        <div class="panel-header">
+          <h2>Telemetry</h2>
+          <span id="regime-badge" class="regime-pill">--</span>
+        </div>
+
+        <div class="identity-card">
+          <div class="identity-row">
+            <span class="kv-label">NORAD ID</span>
+            <span id="detail-catnr" class="kv-value mono">--</span>
+          </div>
+          <div class="identity-row">
+            <span class="kv-label">COSPAR ID</span>
+            <span id="detail-objid" class="kv-value mono">--</span>
+          </div>
+          <div class="identity-row">
+            <span class="kv-label">Epoch (UTC)</span>
+            <span id="detail-epoch" class="kv-value mono">--</span>
+          </div>
+          <div class="identity-row">
+            <span class="kv-label">Data Source</span>
+            <span id="detail-source" class="kv-value">--</span>
+          </div>
+        </div>
+
+        <div class="metrics-grid">
+          <div class="metric-card">
+            <span class="metric-label">Latitude</span>
+            <span id="metric-lat" class="metric-value">--</span>
+          </div>
+          <div class="metric-card">
+            <span class="metric-label">Longitude</span>
+            <span id="metric-lon" class="metric-value">--</span>
+          </div>
+          <div class="metric-card">
+            <span class="metric-label">Altitude</span>
+            <span id="metric-alt" class="metric-value">--</span>
+          </div>
+          <div class="metric-card">
+            <span class="metric-label">Period</span>
+            <span id="metric-period" class="metric-value">--</span>
+          </div>
+          <div class="metric-card">
+            <span class="metric-label">Inclination</span>
+            <span id="metric-inc" class="metric-value">--</span>
+          </div>
+          <div class="metric-card">
+            <span class="metric-label">Eccentricity</span>
+            <span id="metric-ecc" class="metric-value">--</span>
+          </div>
+          <div class="metric-card">
+            <span class="metric-label">Est. Speed</span>
+            <span id="metric-speed" class="metric-value">--</span>
+          </div>
+          <div class="metric-card">
+            <span class="metric-label">Mean Motion</span>
+            <span id="metric-mm" class="metric-value">--</span>
+          </div>
+        </div>
+
+        <div class="elements-card">
+          <h3>Classical Elements (OMM)</h3>
+          <div class="element-row">
+            <span>RAAN (Ω)</span>
+            <span id="el-raan" class="mono">--</span>
+          </div>
+          <div class="element-row">
+            <span>Arg. of Pericenter (ω)</span>
+            <span id="el-argp" class="mono">--</span>
+          </div>
+          <div class="element-row">
+            <span>Mean Anomaly (M)</span>
+            <span id="el-ma" class="mono">--</span>
+          </div>
+          <div class="element-row">
+            <span>Semi-Major Axis (a)</span>
+            <span id="el-sma" class="mono">--</span>
+          </div>
+          <div class="element-row">
+            <span>B* Drag Term</span>
+            <span id="el-bstar" class="mono">--</span>
+          </div>
+        </div>
+
+        <div class="altitude-meter">
+          <div class="meter-header">
+            <span>Orbit Regime Scale</span>
+            <span id="meter-label" class="mono">--</span>
+          </div>
+          <div class="meter-track">
+            <div class="meter-zone zone-leo" title="LEO: < 2,000 km"></div>
+            <div class="meter-zone zone-meo" title="MEO: 2,000 – 35,286 km"></div>
+            <div class="meter-zone zone-geo" title="GEO region: ~35,786 km"></div>
+            <div id="meter-marker" class="meter-marker" style="left: 0%"></div>
+          </div>
+          <div class="meter-ticks">
+            <span>LEO</span>
+            <span>MEO</span>
+            <span>GEO</span>
+          </div>
+        </div>
+      </aside>
+    </main>
+
+    <!-- Educational Orbital Math Drawer -->
+    <aside id="edu-drawer" class="edu-drawer hidden" aria-label="Orbital mechanics guide">
+      <div class="edu-header">
+        <div>
+          <h2>Orbital Mechanics Explorer</h2>
+          <p class="edu-sub">Live circular-orbit comparisons alongside SGP4 propagation for the selected satellite.</p>
+        </div>
+        <button id="edu-close-btn" class="notice-close" aria-label="Close guide">×</button>
+      </div>
+      <div class="edu-grid">
+        <div class="edu-card">
+          <h3>Orbital Period</h3>
+          <code class="formula">T = 1440 / n</code>
+          <p>Where <strong>n</strong> is mean motion (revolutions per day). Higher satellites orbit slower and take longer.</p>
+          <div id="edu-period-live" class="edu-live">--</div>
+        </div>
+        <div class="edu-card">
+          <h3>Semi-Major Axis</h3>
+          <code class="formula">a = (μ / n_rad²)<sup>1/3</sup></code>
+          <p>Kepler's third law using Earth's gravitational parameter <strong>μ = 398,600.44 km³/s²</strong>.</p>
+          <div id="edu-sma-live" class="edu-live">--</div>
+        </div>
+        <div class="edu-card">
+          <h3>Circular Velocity</h3>
+          <code class="formula">v = √(μ / a)</code>
+          <p>Approximate orbital speed assuming a circular orbit. Low Earth satellites travel near ~7.66 km/s.</p>
+          <div id="edu-speed-live" class="edu-live">--</div>
+        </div>
+        <div class="edu-card">
+          <h3>Inclination &amp; Ground Track</h3>
+          <code class="formula">|latitude| ≤ i</code>
+          <p>A satellite's ground track swings north and south between roughly <strong>−i</strong> and <strong>+i</strong> degrees while shifting west as Earth rotates.</p>
+          <div id="edu-inc-live" class="edu-live">--</div>
+        </div>
+      </div>
+    </aside>
+  </div>
+
+  <script src="/world-data.js"></script>
+  <script src="/app.js"></script>
+</body>
+</html>

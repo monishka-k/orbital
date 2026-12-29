@@ -51,3 +51,48 @@ def generate_omm_ground_track(
         points.append(point)
 
     return points
+
+def generate_multiple_ground_tracks(
+    records,
+    start_time,
+    duration_hours=3,
+    interval_minutes=5
+):
+
+    tracks = {}
+
+    for record in records:
+
+        catalogue_id = record.catalogue_id
+
+        track = generate_omm_ground_track(
+            record,
+            start_time,
+            duration_hours,
+            interval_minutes
+        )
+
+        tracks[catalogue_id] = track
+
+    return tracks
+
+def split_ground_track_at_dateline(points):
+
+    if not points:
+        return []
+
+    segments = [[points[0]]]
+
+    for previous, current in zip(points, points[1:]):
+
+        longitude_difference = abs(
+            current.longitude - previous.longitude
+        )
+
+        if longitude_difference > 180:
+            segments.append([current])
+
+        else:
+            segments[-1].append(current)
+
+    return segments

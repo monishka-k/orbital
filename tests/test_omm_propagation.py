@@ -7,6 +7,13 @@ from orbital_engine.omm_propagation import (
     calculate_omm_geodetic_position
 )
 from orbital_engine.models import SatellitePosition
+from datetime import datetime, timedelta, timezone
+
+import pytest
+
+from orbital_engine.omm_propagation import (
+    calculate_omm_position_at_time
+)
 
 
 def sample_omm_record():
@@ -48,7 +55,12 @@ def sample_omm_record():
         bstar=float(fields["BSTAR"]),
         raw_fields=fields
     )
+def get_sample_epoch(record):
+    epoch_text = record.raw_fields["EPOCH"]
 
+    return datetime.fromisoformat(
+        epoch_text.replace("Z", "+00:00")
+    ).replace(tzinfo=timezone.utc)
 
 def test_create_satrec_from_omm():
 
@@ -99,3 +111,51 @@ def test_calculate_omm_geodetic_position_has_correct_identity():
 
     assert result.name == record.name
     assert result.catalogue_id == record.catalogue_id
+
+def test_position_can_be_calculated_at_omm_epoch():
+
+    record = sample_omm_record()
+
+    epoch = get_sample_epoch(record)
+
+    result = calculate_omm_position_at_time(
+        record,
+        epoch
+    )
+
+    assert isinstance(result, SatellitePosition)
+
+
+def test_satellite_position_changes_over_time():
+
+    record = sample_omm_record()
+
+    epoch = get_sample_epoch(record)
+
+    first_position = calculate_omm_position_at_time(
+        record,
+        epoch
+    )
+
+    later_position = calculate_omm_position_at_time(
+        record,
+        epoch + timedelta(minutes=10)
+    )
+
+    assert (
+        first_position.latitude != later_position.latitude
+        or first_position.longitude != later_position.longitude
+    )
+
+
+def test_position_rejects_naive_datetime():
+
+    record = sample_omm_record()
+
+    invalid_time = datetime(2026, 12, 29, 14, 0)
+
+    with pytest.raises(ValueError):
+        calculate_omm_position_at_time(
+            record,
+            invalid_time
+        )
