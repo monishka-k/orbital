@@ -34,3 +34,11 @@ class OMMRecord:
 
     bstar: float
     raw_fields: dict
+
+@dataclass
+class GroundTrackPoint:
+
+    timestamp: str
+    latitude: float
+    longitude: float
+    altitude_km: float

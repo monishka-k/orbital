@@ -21,3 +21,4 @@ A chronological learning and development journal tracking progress, concepts lea
 | [day-03.md](day-03.md) | 2026-12-26 | Added `locate_iss.py`, `ground_track.py`, `catalogue.py`, the `orbital_engine/` package (with `SatelliteCatalogue` & stricter TLE validation), and `pytest` suite (16 passing). |
 | [day-04.md](day-04.md) | 2026-12-27 | Added `OMMRecord`, OMM CSV parsing & fetching (`omm.py`), OMM-to-SGP4 propagation (`omm_propagation.py`), and tests (23 passing). |
 | [day-05.md](day-05.md) | 2026-12-28 | Extracted `teme_to_geodetic` (`coordinates.py`), added `calculate_omm_geodetic_position`, removed `try_omm_propagation.py`, and expanded tests (26 passing). |
+| [day-06.md](day-06.md) | 2026-12-29 | Added `GroundTrackPoint`, `calculate_omm_position_at_time`, `generate_omm_ground_track` (`ground_track.py`), and `tests/test_ground_track.py` (29 passing). |
