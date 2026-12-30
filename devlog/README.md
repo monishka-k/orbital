@@ -22,4 +22,4 @@ A chronological learning and development journal tracking progress, concepts lea
 | [day-04.md](day-04.md) | 2026-12-27 | Added `OMMRecord`, OMM CSV parsing & fetching (`omm.py`), OMM-to-SGP4 propagation (`omm_propagation.py`), and tests (23 passing). |
 | [day-05.md](day-05.md) | 2026-12-28 | Extracted `teme_to_geodetic` (`coordinates.py`), added `calculate_omm_geodetic_position`, removed `try_omm_propagation.py`, and expanded tests (26 passing). |
 | [day-06.md](day-06.md) | 2026-12-29 | Added time-varying OMM propagation, multi-track & dateline helpers, `SatelliteTrajectory` API, local web `frontend/`, and `pytest` suite (47 passing). |
-| [day-07.md](day-07.md) | 2026-12-30 | Added HTTP practice scripts and wired FastAPI backend (`api/main.py`) to `orbital_engine` with offline `TestClient` suite (54 passing). |
+| [day-07.md](day-07.md) | 2026-12-30 | Added HTTP practice scripts, FastAPI backend (`api/main.py`) with 15-min TTL caching, `POST /satellites/refresh`, `502`/`503` handling, and tests (57 passing). |

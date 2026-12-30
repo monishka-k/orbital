@@ -1,3 +1,6 @@
+import time
+
+from fastapi import FastAPI, HTTPException, Query
 from datetime import datetime, timezone
 
 from fastapi import FastAPI, HTTPException, Query
@@ -23,20 +26,44 @@ app = FastAPI(
 
 # Cache the satellite catalogue in memory.
 _catalogue = None
+_catalogue_last_updated = 0
+
+CACHE_DURATION = 900
 
 
-def get_catalogue():
-
+def get_catalogue(force_refresh=False):
     global _catalogue
+    global _catalogue_last_updated
 
-    if _catalogue is None:
+    current_time = time.monotonic()
 
+    cache_is_valid = (
+        _catalogue is not None
+        and current_time - _catalogue_last_updated < CACHE_DURATION
+    )
+
+    if cache_is_valid and not force_refresh:
+        return _catalogue
+
+    try:
         satellites = fetch_omm_group("STATIONS")
 
-        _catalogue = SatelliteCatalogue(satellites)
+        new_catalogue = SatelliteCatalogue(satellites)
 
-    return _catalogue
+        _catalogue = new_catalogue
+        _catalogue_last_updated = current_time
 
+        return _catalogue
+
+    except Exception as error:
+
+        if _catalogue is not None:
+            return _catalogue
+
+        raise HTTPException(
+            status_code=503,
+            detail=f"Satellite data source unavailable: {error}"
+        )
 
 def find_satellite(catalogue_id):
 
@@ -122,11 +149,16 @@ def get_satellite_position(catalogue_id: int):
     satellite = find_satellite(catalogue_id)
 
     current_time = datetime.now(timezone.utc)
-
-    position = calculate_omm_position_at_time(
-        satellite,
-        current_time
-    )
+    try:
+        position = calculate_omm_position_at_time(
+            satellite,
+            current_time
+        )
+    except Exception as error:
+        raise HTTPException(
+            status_code=502,
+            detail=f"Could not calculate satellite position: {error}"
+        )
 
     return position_to_dict(position)
 
@@ -142,12 +174,19 @@ def get_satellite_trajectory(
 
     start_time = datetime.now(timezone.utc)
 
-    trajectory = generate_omm_trajectory(
-        satellite,
-        start_time,
-        duration_hours,
-        interval_minutes
-    )
+    try:
+        trajectory = generate_omm_trajectory(
+            satellite,
+            start_time,
+            duration_hours,
+            interval_minutes
+        )
+
+    except Exception as error:
+        raise HTTPException(
+            status_code=502,
+            detail=f"Could not generate satellite trajectory: {error}"
+        )
 
     return {
         "name": trajectory.name,
@@ -163,4 +202,14 @@ def get_satellite_trajectory(
             }
             for point in trajectory.points
         ]
+    }
+    
+@app.post("/satellites/refresh")
+def refresh_satellite_catalogue():
+
+    catalogue = get_catalogue(force_refresh=True)
+
+    return {
+        "status": "refreshed",
+        "satellite_count": len(catalogue.all())
     }

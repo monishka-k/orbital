@@ -1,3 +1,4 @@
+
 from types import SimpleNamespace
 
 from fastapi.testclient import TestClient
@@ -7,6 +8,10 @@ import api.main as api_module
 
 client = TestClient(api_module.app)
 
+
+# --------------------------------------------------
+# TEST DATA
+# --------------------------------------------------
 
 def make_record():
 
@@ -48,11 +53,15 @@ def install_fake_catalogue(monkeypatch):
     monkeypatch.setattr(
         api_module,
         "get_catalogue",
-        lambda: catalogue
+        lambda force_refresh=False: catalogue
     )
 
     return catalogue
 
+
+# --------------------------------------------------
+# BASIC API TESTS
+# --------------------------------------------------
 
 def test_root_endpoint():
 
@@ -103,6 +112,10 @@ def test_missing_satellite(monkeypatch):
     assert response.status_code == 404
 
 
+# --------------------------------------------------
+# POSITION TEST
+# --------------------------------------------------
+
 def test_get_satellite_position(monkeypatch):
 
     install_fake_catalogue(monkeypatch)
@@ -129,6 +142,10 @@ def test_get_satellite_position(monkeypatch):
     assert response.status_code == 200
     assert response.json()["catalogue_id"] == 25544
 
+
+# --------------------------------------------------
+# TRAJECTORY TEST
+# --------------------------------------------------
 
 def test_get_satellite_trajectory(monkeypatch):
 
@@ -158,6 +175,7 @@ def test_get_satellite_trajectory(monkeypatch):
     response = client.get(
         "/satellites/25544/trajectory"
     )
+    print("ACTUAL RESPONSE:", response.json())
 
     assert response.status_code == 200
 
@@ -165,4 +183,100 @@ def test_get_satellite_trajectory(monkeypatch):
 
     assert data["catalogue_id"] == 25544
     assert len(data["points"]) == 1
+
+
+# --------------------------------------------------
+# CACHING TESTS
+# --------------------------------------------------
+
+def test_catalogue_is_cached(monkeypatch):
+
+    calls = []
+
+    fake_record = make_record()
+
+    def fake_fetch(group):
+
+        calls.append(group)
+
+        return [fake_record]
+
+    monkeypatch.setattr(
+        api_module,
+        "fetch_omm_group",
+        fake_fetch
+    )
+
+    api_module._catalogue = None
+    api_module._catalogue_last_updated = 0
+
+    first = api_module.get_catalogue()
+    second = api_module.get_catalogue()
+
+    assert first is second
+    assert len(calls) == 1
+    assert calls[0] == "STATIONS"
+
+
+def test_force_refresh_fetches_new_data(monkeypatch):
+
+    calls = []
+
+    fake_record = make_record()
+
+    def fake_fetch(group):
+
+        calls.append(group)
+
+        return [fake_record]
+
+    monkeypatch.setattr(
+        api_module,
+        "fetch_omm_group",
+        fake_fetch
+    )
+
+    api_module._catalogue = None
+    api_module._catalogue_last_updated = 0
+
+    api_module.get_catalogue()
+
+    api_module.get_catalogue(force_refresh=True)
+
+    assert len(calls) == 2
+
+
+# --------------------------------------------------
+# MANUAL REFRESH TEST
+# --------------------------------------------------
+
+def test_refresh_endpoint(monkeypatch):
+
+    fake_catalogue = FakeCatalogue([make_record()])
+
+    refresh_calls = []
+
+    def fake_get_catalogue(force_refresh=False):
+
+        refresh_calls.append(force_refresh)
+
+        return fake_catalogue
+
+    monkeypatch.setattr(
+        api_module,
+        "get_catalogue",
+        fake_get_catalogue
+    )
+
+    response = client.post("/satellites/refresh")
+
+    assert response.status_code == 200
+
+    data = response.json()
+
+    assert data["status"] == "refreshed"
+    assert data["satellite_count"] == 1
+
+    assert refresh_calls == [True]
+
     
