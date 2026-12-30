@@ -1,7 +1,7 @@
-# Day 07 — HTTP Fundamentals & Initial FastAPI Backend
+# Day 07 — HTTP Fundamentals & Live FastAPI Backend Integration
 
 - **Date:** 2026-12-30
-- **Phase:** Phase 3 / Backend API — HTTP fundamentals & FastAPI service skeleton
+- **Phase:** Phase 3 / Backend API — FastAPI wired to `orbital_engine`
 
 ## What I Did Today
 - Created [practice_server.py](../scripts/practice_server.py) using Python's standard library (`http.server.BaseHTTPRequestHandler`, `HTTPServer`, `json`):
@@ -14,30 +14,38 @@
   - `practice_client.py` received `STATUS CODE: 200` and printed both `ISS (ZARYA)` (`25544`, `420.5 km`) and `ISS (NAUKA)` (`49044`, `420.2 km`).
   - `GET /health` returned `{"status": "healthy"}`.
   - `GET /unknown` returned `HTTP 404`.
-- Created the initial FastAPI backend package under `api/`:
+- Built and wired the FastAPI backend under `api/` to `orbital_engine`:
   - [api/\_\_init\_\_.py](../api/__init__.py) — empty package marker.
-  - [api/main.py](../api/main.py) — defines `FastAPI(title="ORBITAL API", version="1.0.0")` with `GET /` (`status: "running"`), `GET /health` (`status: "healthy"`), and placeholder `GET /satellites` (`status: "not_connected"`).
-- Added [test_api.py](../tests/test_api.py) using `fastapi.testclient.TestClient` with 3 tests verifying `/`, `/health`, and `/satellites` return HTTP `200` with the expected status fields.
-- Ran `pytest -v` inside `orbital/`: **50 passed in 3.28s** (Python 3.15.3, pytest 9.2.0, anyio 4.17.0).
+  - [api/main.py](../api/main.py) — defines `FastAPI(title="ORBITAL API", version="1.0.0")` with lazy in-memory catalogue caching (`get_catalogue()` fetching `"STATIONS"` via `fetch_omm_group` → `SatelliteCatalogue`), serialization helpers (`satellite_to_dict`, `position_to_dict`), `404` handling via `find_satellite(catalogue_id)`, and endpoints:
+    - `GET /` (`status: "running"`) and `GET /health` (`status: "healthy"`).
+    - `GET /satellites` — lists all cached satellites.
+    - `GET /satellites/{catalogue_id}` — returns metadata for one satellite (`404` if missing).
+    - `GET /satellites/{catalogue_id}/position` — computes current UTC position via `calculate_omm_position_at_time`.
+    - `GET /satellites/{catalogue_id}/trajectory` — generates a trajectory via `generate_omm_trajectory` with validated query parameters (`duration_hours` `1..24`, default `3`; `interval_minutes` `1..60`, default `5`).
+- Expanded [test_api.py](../tests/test_api.py) using `fastapi.testclient.TestClient`, `FakeCatalogue`, and `monkeypatch` for offline testing — 7 tests covering `/`, `/health`, `/satellites`, `/satellites/25544`, missing ID (`404`), `/satellites/25544/position`, and `/satellites/25544/trajectory`.
+- Ran `pytest -v` inside `orbital/`: **54 passed in 3.45s** (Python 3.15.3, pytest 9.2.0, anyio 4.17.0).
 
 ## What I Learned
 - Building a tiny `BaseHTTPRequestHandler` + `urllib.request` pair clarifies the HTTP fundamentals behind REST APIs: status codes (`200`, `404`), headers (`Accept`, `Content-Type`, `Content-Length`), UTF-8 byte encoding, and JSON serialization/deserialization.
 - Wrapping status code, headers, and body writing inside a helper (`send_json_response`) avoids repeating boilerplate across routes.
 - Keeping practice endpoints on port `8001` avoids colliding with the local `frontend/server.py` app on port `8000`.
-- FastAPI's `TestClient` lets API routes be unit-tested in-process with `pytest` without starting a live server.
+- FastAPI's `TestClient` combined with `monkeypatch` lets every route (including `404`s, position, and trajectory serialization) be tested fast and offline without touching CelesTrak or SGP4.
+- FastAPI's `Query(default=..., gt=0, le=...)` validates query parameter bounds declaratively before endpoint code executes.
 
 ## Decisions Made
 - Practice HTTP API concepts with zero-dependency standard-library scripts before designing a formal backend API (e.g., FastAPI) wired to `orbital_engine`.
-- Build the formal ORBITAL backend API with **FastAPI** under `api/`, keeping `GET /satellites` explicitly marked `not_connected` until `orbital_engine` is wired in.
+- Build the formal ORBITAL backend API with **FastAPI** under `api/`, caching the fetched `"STATIONS"` `SatelliteCatalogue` in memory and reusing `orbital_engine` propagation/trajectory functions directly.
 
 ## Blockers / Open Questions
-- `api/main.py` is currently a skeleton — `GET /satellites` returns `status: "not_connected"` and is not yet connected to `orbital_engine` (`fetch_omm_group`, `SatelliteCatalogue`, `generate_omm_trajectory`).
+- `_catalogue` in [api/main.py](../api/main.py) caches `"STATIONS"` in memory indefinitely with no TTL/refresh endpoint, thread lock, group parameter, or offline fallback if CelesTrak fails.
+- `GET /satellites` does not yet expose a search query parameter (`?q=`) even though `SatelliteCatalogue.search_by_name` exists.
+- No tests yet for invalid `duration_hours`/`interval_minutes` query bounds (`422`) or upstream fetch error handling.
 - New runtime/test dependencies (`fastapi`, `httpx`/Starlette `TestClient`, `uvicorn` if used) are not yet recorded in a `requirements.txt`.
 - `practice_server.py` serves static mock data, runs `serve_forever()` at module import time (no `if __name__ == "__main__":` guard), and does not handle query parameters or live `orbital_engine` calls yet.
 - `practice_client.py` has no timeout or `try/except` handling if the server isn't running.
 - Carry-over items remain from earlier days: `models.py` `catalogue_id: int` annotations, unused imports (`coordinates.py`, `ground_track.py`), `requirements.txt`, root [README.md](../README.md) refresh, and CelesTrak local caching/fixtures.
 
 ## Next Steps
-- Wire `api/main.py` to `orbital_engine` (with local caching/offline fallback) and add endpoints such as `/satellites?q=...`, `/satellites/{catalogue_id}`, and `/satellites/{catalogue_id}/track`.
-- Point `frontend/` at the FastAPI service once those endpoints exist (or retire `frontend/server.py`).
+- Add cache TTL / refresh handling, error handling for CelesTrak outages, and `?q=` search (plus multi-group support) to [api/main.py](../api/main.py), along with tests for `422` query bounds.
+- Point `frontend/` at the FastAPI service once endpoints match (or serve `frontend/` static files from FastAPI and retire `frontend/server.py`).
 - Tackle repository polish: `requirements.txt` (including `fastapi`, `sgp4`, `astropy`, `matplotlib`, `pytest`), unused imports, `models.py` type annotations, and updating root [README.md](../README.md).
