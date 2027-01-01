@@ -1,17 +1,31 @@
 import time
 
-from fastapi import FastAPI, HTTPException, Query
+from fastapi import (
+    FastAPI,
+    HTTPException,
+    Query,
+    Depends
+)
+
 from datetime import datetime, timezone
 
-from fastapi import FastAPI, HTTPException, Query
+from pydantic import BaseModel, Field
+
+from fastapi.security import OAuth2PasswordRequestForm
+
+from api.auth import (
+    init_auth_db,
+    create_user,
+    authenticate_user,
+    create_access_token,
+    get_current_user
+)
 
 from orbital_engine.catalogue import SatelliteCatalogue
 from orbital_engine.omm import fetch_omm_group
-
 from orbital_engine.omm_propagation import (
     calculate_omm_position_at_time
 )
-
 from orbital_engine.ground_track import (
     generate_omm_trajectory
 )
@@ -22,6 +36,18 @@ app = FastAPI(
     description="API for exploring satellites orbiting Earth.",
     version="1.0.0"
 )
+init_auth_db()
+
+class UserRegister(BaseModel):
+
+    username: str = Field(
+        min_length=3,
+        max_length=30
+    )
+
+    password: str = Field(
+        min_length=8
+    )
 
 
 # Cache the satellite catalogue in memory.
@@ -203,7 +229,7 @@ def get_satellite_trajectory(
             for point in trajectory.points
         ]
     }
-    
+
 @app.post("/satellites/refresh")
 def refresh_satellite_catalogue():
 
@@ -212,4 +238,24 @@ def refresh_satellite_catalogue():
     return {
         "status": "refreshed",
         "satellite_count": len(catalogue.all())
+    }
+
+@app.post("/auth/register", status_code=201)
+def register(user: UserRegister):
+
+    try:
+        new_user = create_user(
+            user.username,
+            user.password
+        )
+
+    except ValueError:
+        raise HTTPException(
+            status_code=409,
+            detail="Username already exists"
+        )
+
+    return {
+        "message": "User registered successfully",
+        "username": new_user["username"]
     }
