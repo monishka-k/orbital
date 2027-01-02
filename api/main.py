@@ -259,3 +259,39 @@ def register(user: UserRegister):
         "message": "User registered successfully",
         "username": new_user["username"]
     }
+
+@app.post("/auth/token")
+def login(
+    form_data: OAuth2PasswordRequestForm = Depends()
+):
+
+    user = authenticate_user(
+        form_data.username,
+        form_data.password
+    )
+
+    if user is None:
+        raise HTTPException(
+            status_code=401,
+            detail="Incorrect username or password",
+            headers={"WWW-Authenticate": "Bearer"}
+        )
+
+    access_token = create_access_token(
+        user["username"]
+    )
+
+    return {
+        "access_token": access_token,
+        "token_type": "bearer"
+    }
+
+@app.get("/users/me")
+def read_current_user(
+    current_user: dict = Depends(get_current_user)
+):
+
+    return {
+        "id": current_user["id"],
+        "username": current_user["username"]
+    }

@@ -4,7 +4,8 @@ from types import SimpleNamespace
 from fastapi.testclient import TestClient
 
 import api.main as api_module
-
+import pytest
+import api.auth as auth_module
 
 client = TestClient(api_module.app)
 
@@ -279,4 +280,125 @@ def test_refresh_endpoint(monkeypatch):
 
     assert refresh_calls == [True]
 
-    
+@pytest.fixture
+def auth_database(monkeypatch, tmp_path):
+
+    test_database = tmp_path / "test_users.db"
+
+    monkeypatch.setattr(
+        auth_module,
+        "DB_PATH",
+        test_database
+    )
+
+    auth_module.init_auth_db()
+
+def test_user_registration(auth_database):
+
+    response = client.post(
+        "/auth/register",
+        json={
+            "username": "test_user",
+            "password": "securepassword123"
+        }
+    )
+
+    assert response.status_code == 201
+    assert response.json()["username"] == "test_user"
+
+def test_duplicate_registration(auth_database):
+
+    user_data = {
+        "username": "test_user",
+        "password": "securepassword123"
+    }
+
+    client.post("/auth/register", json=user_data)
+
+    response = client.post(
+        "/auth/register",
+        json=user_data
+    )
+
+    assert response.status_code == 409
+
+def test_login(auth_database):
+
+    client.post(
+        "/auth/register",
+        json={
+            "username": "test_user",
+            "password": "securepassword123"
+        }
+    )
+
+    response = client.post(
+        "/auth/token",
+        data={
+            "username": "test_user",
+            "password": "securepassword123"
+        }
+    )
+
+    assert response.status_code == 200
+
+    data = response.json()
+
+    assert "access_token" in data
+    assert data["token_type"] == "bearer"
+
+def test_login_with_wrong_password(auth_database):
+
+    client.post(
+        "/auth/register",
+        json={
+            "username": "test_user",
+            "password": "securepassword123"
+        }
+    )
+
+    response = client.post(
+        "/auth/token",
+        data={
+            "username": "test_user",
+            "password": "wrongpassword123"
+        }
+    )
+
+    assert response.status_code == 401
+
+def test_protected_endpoint_without_token(auth_database):
+
+    response = client.get("/users/me")
+
+    assert response.status_code == 401
+
+def test_protected_endpoint_with_token(auth_database):
+
+    client.post(
+        "/auth/register",
+        json={
+            "username": "test_user",
+            "password": "securepassword123"
+        }
+    )
+
+    login_response = client.post(
+        "/auth/token",
+        data={
+            "username": "test_user",
+            "password": "securepassword123"
+        }
+    )
+
+    token = login_response.json()["access_token"]
+
+    response = client.get(
+        "/users/me",
+        headers={
+            "Authorization": f"Bearer {token}"
+        }
+    )
+
+    assert response.status_code == 200
+    assert response.json()["username"] == "test_user"
